@@ -463,6 +463,13 @@
     <type name="Superpayments\SuperPayment\Controller\Payment\Redirect">
         <arguments>
             <argument name="apiService" xsi:type="object">Superpayments\SuperPayment\Gateway\Service\CompleteCheckoutSessionService</argument>
+            <argument name="blockedOrderStates" xsi:type="array">
+                <item name="processing" xsi:type="const">Magento\Sales\Model\Order::STATE_PROCESSING</item>
+                <item name="holded" xsi:type="const">Magento\Sales\Model\Order::STATE_HOLDED</item>
+                <item name="complete" xsi:type="const">Magento\Sales\Model\Order::STATE_COMPLETE</item>
+                <item name="closed" xsi:type="const">Magento\Sales\Model\Order::STATE_CLOSED</item>
+                <item name="canceled" xsi:type="const">Magento\Sales\Model\Order::STATE_CANCELED</item>
+            </argument>
         </arguments>
     </type>
 
