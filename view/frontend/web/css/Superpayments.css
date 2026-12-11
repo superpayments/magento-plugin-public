@@ -7,6 +7,21 @@
     display: inline-block;
 }
 
+/* Keep the configured title and Super summary on the same left edge. */
+.payment-method-title label[for="super_payment_gateway"] {
+    display: inline-flex;
+    flex-direction: column;
+    vertical-align: top;
+}
+
+.payment-method-title label[for="super_payment_gateway"] .superpayment_title,
+.payment-method-title label[for="super_payment_gateway"] .super-payment-method-title {
+    margin: 0;
+    padding: 0;
+    text-align: left;
+    vertical-align: top;
+}
+
 .payment-method-title label .super_payments_logo, #payment-method-option-super_payment_gateway .super_payments_logo {
     display:none!important;
 }

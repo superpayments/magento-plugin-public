@@ -14,6 +14,13 @@
                 nullable="true"
                 comment="Offer Id"
         />
+
+        <column xsi:type="decimal" name="superpayments_surcharge_net" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+        <column xsi:type="decimal" name="superpayments_surcharge_tax" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+        <column xsi:type="decimal" name="base_superpayments_surcharge_net" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+        <column xsi:type="decimal" name="base_superpayments_surcharge_tax" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+        <column xsi:type="decimal" name="superpayments_surcharge_rate" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+        <column xsi:type="text" name="superpayments_surcharge_reconciliation" nullable="true" comment="Surcharge Reconciliation Required"/>
     </table>
 
     <table name="superpayments_session" resource="default" engine="innodb" comment="SuperPayments Session">
@@ -62,4 +69,11 @@
         </constraint>
     </table>
 
+    <table name="sales_invoice">
+        <column xsi:type="decimal" name="superpayments_surcharge_net" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+        <column xsi:type="decimal" name="superpayments_surcharge_tax" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+        <column xsi:type="decimal" name="base_superpayments_surcharge_net" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+        <column xsi:type="decimal" name="base_superpayments_surcharge_tax" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+        <column xsi:type="decimal" name="superpayments_surcharge_rate" precision="20" scale="4" nullable="true" comment="Super Payments Surcharge"/>
+    </table>
 </schema>

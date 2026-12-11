@@ -13,6 +13,7 @@ use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Psr\Log\LoggerInterface;
 use Superpayments\SuperPayment\Gateway\Config\Config;
+use Superpayments\SuperPayment\Model\Config\Source\BannerMode;
 use Superpayments\SuperPayment\Model\PriceConverter;
 use Throwable;
 
@@ -114,7 +115,7 @@ class MarketingBanner implements ArgumentInterface
         return $this->scopeConfig->getValue(
             'payment/super_payment_gateway/banner_mode',
             ScopeInterface::SCOPE_STORE,
-            $this->storeManager->getStore()->getStoreId()
+            $this->storeManager->getStore()->getId()
         );
     }
 
@@ -123,7 +124,7 @@ class MarketingBanner implements ArgumentInterface
         return $this->scopeConfig->isSetFlag(
             'payment/super_payment_gateway/plp_banner',
             ScopeInterface::SCOPE_STORE,
-            $this->storeManager->getStore()->getStoreId()
+            $this->storeManager->getStore()->getId()
         );
     }
 
@@ -132,7 +133,7 @@ class MarketingBanner implements ArgumentInterface
         return $this->scopeConfig->isSetFlag(
             'payment/super_payment_gateway/pdp_banner',
             ScopeInterface::SCOPE_STORE,
-            $this->storeManager->getStore()->getStoreId()
+            $this->storeManager->getStore()->getId()
         );
     }
 
@@ -141,7 +142,7 @@ class MarketingBanner implements ArgumentInterface
         return $this->scopeConfig->isSetFlag(
             'payment/super_payment_gateway/cart_banner',
             ScopeInterface::SCOPE_STORE,
-            $this->storeManager->getStore()->getStoreId()
+            $this->storeManager->getStore()->getId()
         );
     }
 
@@ -150,7 +151,7 @@ class MarketingBanner implements ArgumentInterface
         return $this->scopeConfig->isSetFlag(
             'payment/super_payment_gateway/confirmation_page_web_component',
             ScopeInterface::SCOPE_STORE,
-            $this->storeManager->getStore()->getStoreId()
+            $this->storeManager->getStore()->getId()
         );
     }
 
@@ -159,8 +160,37 @@ class MarketingBanner implements ArgumentInterface
         return $this->scopeConfig->isSetFlag(
             'payment/super_payment_gateway/publisher_post_checkout_banner',
             ScopeInterface::SCOPE_STORE,
-            $this->storeManager->getStore()->getStoreId()
+            $this->storeManager->getStore()->getId()
         );
+    }
+
+    public function shouldLoadSuperJs(): bool
+    {
+        $bannerMode = $this->getBannerMode();
+        if ($bannerMode === BannerMode::ALLPAGES) {
+            return true;
+        }
+
+        $fullActionName = $this->request->getFullActionName();
+        if ($fullActionName === 'cms_index_index' && $bannerMode === BannerMode::HOMEPAGE) {
+            return true;
+        }
+
+        if (in_array(
+            $fullActionName,
+            ['checkout_index_index', 'onepage_index_index', 'onestepcheckout_index_index'],
+            true
+        )) {
+            return true;
+        }
+
+        return match ($fullActionName) {
+            'catalog_category_view' => (bool) $this->getPlpBanner(),
+            'catalog_product_view' => (bool) $this->getPdpBanner(),
+            'checkout_cart_index' => (bool) $this->getCartBanner(),
+            'checkout_onepage_success' => true,
+            default => false
+        };
     }
 
     public function getIsHomePage(): ?bool

@@ -52,6 +52,7 @@ type SuperPaymentsPlaceOrderOutput {
 input SuperPaymentsResponseCallbackInput {
     order_number: String! @doc(description: "Order number.")
     callback_status: SuperPaymentsCallbackStatusEnum! @doc(description: "Callback status.")
+    cart_id: String @doc(description: "Masked ID of the cart the order was placed from. Proves the caller owns a guest order, so the callback does not depend on Super Payments confirming the payment outcome.")
 }
 
 enum SuperPaymentsCallbackStatusEnum {

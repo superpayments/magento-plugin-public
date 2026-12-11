@@ -384,7 +384,7 @@ class Config extends PaymentsConfig
 
     public function getUrl(): string
     {
-        return $this->getUrlBase() . '/2024-02-01';
+        return $this->getUrlBase() . '/2026-08-01';
     }
 
     public function getUrlV3(): string

@@ -84,6 +84,7 @@ class Offerbanner implements ActionInterface, HttpPostActionInterface, CsrfAware
             $this->quote->collectTotals();
 
             $result = $this->apiService->execute([
+                'quote' => $this->quote,
                 'store' => $this->storeManager->getStore($this->quote->getStoreId()),
             ]);
 

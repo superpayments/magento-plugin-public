@@ -3,7 +3,7 @@
     <default>
         <payment>
             <super_payment_gateway>
-                <version>2.7.1</version>
+                <version>2.8.0</version>
                 <active>0</active>
                 <environment>production</environment>
                 <api_key backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
@@ -37,6 +37,7 @@
                 <allowspecific>0</allowspecific>
                 <sort_order>1</sort_order>
                 <debug>0</debug>
+                <debugReplaceKeys>Authorization,shippingAddress,billingAddress,email,phone</debugReplaceKeys>
                 <use_https>1</use_https>
                 <gateway_timeout>15</gateway_timeout>
                 <model>SuperpaymentsFacade</model>
@@ -69,6 +70,12 @@
                 <product_sync_enabled>0</product_sync_enabled>
                 <loader_container_id>body</loader_container_id>
                 <deadlock_mitigate_enabled>0</deadlock_mitigate_enabled>
+                <surcharge_label>Corporate card surcharge</surcharge_label>
+                <surcharge_tax_rate />
+                <surcharge_tax_defaults>
+                    <GB>20</GB>
+                    <US>0</US>
+                </surcharge_tax_defaults>
             </super_payment_gateway>
         </payment>
     </default>

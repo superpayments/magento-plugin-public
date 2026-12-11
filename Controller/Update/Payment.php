@@ -158,6 +158,9 @@ class Payment implements ActionInterface, HttpPostActionInterface, CsrfAwareActi
         $data['transactionStatus'] = $requestJsonData['transactionStatus'];
         $data['transactionAmount'] = ((int) $requestJsonData['transactionAmount']);
         $data['transactionId'] = $requestJsonData['transactionId'];
+        if (array_key_exists('surchargeAmount', $requestJsonData)) {
+            $data['surchargeAmount'] = $requestJsonData['surchargeAmount'];
+        }
         $data['transactionReference'] = $requestJsonData['transactionReference'];
         if (isset($requestJsonData['fundingSummary'])) {
             $data['fundingSummary'] = json_encode($requestJsonData['fundingSummary']);

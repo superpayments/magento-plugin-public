@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Superpayments\SuperPayment\Gateway\Request;
 
 use Magento\Sales\Api\Data\OrderInterface;
-use Superpayments\SuperPayment\Model\Config\Source\Environment;
 
 class SearchPaymentDataBuilder extends AbstractDataBuilder
 {
@@ -29,7 +28,6 @@ class SearchPaymentDataBuilder extends AbstractDataBuilder
 
         return [
             'externalReference' => $order->getIncrementId(),
-            'test' => ($this->config->getEnvironment() == Environment::SANDBOX),
         ];
     }
 }

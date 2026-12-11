@@ -3,6 +3,7 @@
     <section name="order_invoice">
         <group name="totals">
             <item name="super_discount" instance="Superpayments\SuperPayment\Model\Total\Invoice\SuperDiscount" sort_order="310"/>
+            <item name="super_surcharge" instance="Superpayments\SuperPayment\Model\Total\Invoice\Surcharge" sort_order="320"/>
         </group>
     </section>
     <section name="order_creditmemo">
