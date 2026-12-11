@@ -31,6 +31,7 @@ class GuestEmailTokenDataBuilder extends AbstractDataBuilder
         $headers['Checkout-Api-Key'] = $headers['Authorization'];
         unset($headers['Authorization']);
         unset($headers['Content-Type']);
+        unset($headers['x-super-plugin-source']);
         return $headers;
     }
 }

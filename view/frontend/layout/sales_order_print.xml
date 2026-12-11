@@ -3,6 +3,7 @@
     <body>
         <referenceBlock name="order_totals">
             <block class="Superpayments\SuperPayment\Block\Order\Totals" name="superpayments_instant_discount" />
+            <block class="Superpayments\SuperPayment\Block\Surcharge\Totals" name="sales_order_print.surcharge.total"/>
         </referenceBlock>
     </body>
 </page>

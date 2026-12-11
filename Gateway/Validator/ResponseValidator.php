@@ -58,6 +58,11 @@ class ResponseValidator implements ValidatorInterface
                 ((is_array($response['body']) && isset($response['body']['message']))
                     ? [$response['body']['message']] : [])
             ;
+            if (is_array($response['body']) && !empty($response['body']['detail'])
+                && is_string($response['body']['detail'])
+            ) {
+                $errorMessages = [$response['body']['detail']];
+            }
         }
 
         $result = [

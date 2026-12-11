@@ -85,11 +85,18 @@ abstract class AbstractDataBuilder implements BuilderInterface
     {
         return [
             'Accept' => 'application/json',
+            /**
+             * Suppress sending of `100-continue` header sending. On older versions of libcurl this header is sent
+             * on request over ~1KB and Magento/Framework/HTTP/Adapter/Curl reports incorrect status code breaking
+             * unpacking of Gzip payloads due to trimming of trailing ISIZE null bytes
+             */
+            'Expect' => '',
             'Content-Type' => 'application/json',
             'Version' => $this->config->getModuleVersion(),
             'Magento-Version' => $this->config->getMagentoVersion(),
             'Magento-Edition' => $this->config->getMagentoEdition(),
             'Authorization' => $this->config->getApiKey(),
+            'x-super-plugin-source' => 'magento',
             'Referer' => $buildSubject['store']->getBaseUrl(),
         ];
     }

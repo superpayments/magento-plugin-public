@@ -88,6 +88,17 @@
                     <label>Maximum Order Total</label>
                     <validate>validate-number validate-zero-or-greater</validate>
                 </field>
+                <field id="surcharge_tax_rate" translate="label comment" type="text" sortOrder="58" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Surcharge Tax Rate (%)</label>
+                    <comment>Blank uses the Store Information country default. Enter 0 for an explicit zero rate.</comment>
+                    <validate>validate-number validate-zero-or-greater</validate>
+                    <backend_model>Superpayments\SuperPayment\Model\Config\Backend\SurchargeTaxRate</backend_model>
+                    <frontend_model>Superpayments\SuperPayment\Block\Adminhtml\System\Config\SurchargeTaxRate</frontend_model>
+                </field>
+                <field id="surcharge_label" translate="label comment" type="text" sortOrder="59" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Surcharge Total Label</label>
+                    <comment>Label shown in order and invoice totals, emails, print views and PDFs. Blank uses Corporate card surcharge.</comment>
+                </field>
                 <field id="debug" translate="label" type="select" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
                     <label>Debug</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>

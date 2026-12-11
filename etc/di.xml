@@ -89,6 +89,7 @@
             <argument name="client" xsi:type="object">Superpayments\SuperPayment\Gateway\Http\Client</argument>
             <argument name="handler" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\RefundHandler</argument>
             <argument name="validator" xsi:type="object">Superpayments\SuperPayment\Gateway\Validator\ResponseValidator</argument>
+            <argument name="errorMessageMapper" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\ErrorMessageMapper</argument>
         </arguments>
     </virtualType>
 
@@ -129,6 +130,7 @@
             <argument name="client" xsi:type="object">Superpayments\SuperPayment\Gateway\Http\Client</argument>
             <argument name="handler" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\CreateOfferHandler</argument>
             <argument name="validator" xsi:type="object">Superpayments\SuperPayment\Gateway\Validator\ResponseValidator</argument>
+            <argument name="errorMessageMapper" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\ErrorMessageMapper</argument>
         </arguments>
     </virtualType>
 
@@ -179,6 +181,7 @@
             <argument name="client" xsi:type="object">Superpayments\SuperPayment\Gateway\Http\Client</argument>
             <argument name="handler" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\CreateCheckoutSessionHandler</argument>
             <argument name="validator" xsi:type="object">Superpayments\SuperPayment\Gateway\Validator\ResponseValidator</argument>
+            <argument name="errorMessageMapper" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\ErrorMessageMapper</argument>
         </arguments>
     </virtualType>
 
@@ -189,6 +192,7 @@
             <argument name="client" xsi:type="object">Superpayments\SuperPayment\Gateway\Http\Client</argument>
             <argument name="handler" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\CompleteCheckoutSessionHandler</argument>
             <argument name="validator" xsi:type="object">Superpayments\SuperPayment\Gateway\Validator\CompleteCheckoutSessionValidator</argument>
+            <argument name="errorMessageMapper" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\ErrorMessageMapper</argument>
         </arguments>
     </virtualType>
 
@@ -199,6 +203,7 @@
             <argument name="client" xsi:type="object">Superpayments\SuperPayment\Gateway\Http\Client</argument>
             <argument name="handler" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\RefundHandler</argument>
             <argument name="validator" xsi:type="object">Superpayments\SuperPayment\Gateway\Validator\ResponseValidator</argument>
+            <argument name="errorMessageMapper" xsi:type="object">Superpayments\SuperPayment\Gateway\Response\ErrorMessageMapper</argument>
         </arguments>
     </virtualType>
 
@@ -374,6 +379,7 @@
         <arguments>
             <argument name="commandPool" xsi:type="object">SuperPaymentsCommandPool</argument>
         </arguments>
+        <plugin name="superpayments_surcharge_setup" type="Superpayments\SuperPayment\Plugin\Surcharge\PaymentInitiation"/>
     </type>
 
     <type name="Superpayments\SuperPayment\Gateway\Service\RetrievePaymentService">
@@ -422,12 +428,14 @@
         <arguments>
             <argument name="commandPool" xsi:type="object">SuperPaymentsCommandPool</argument>
         </arguments>
+        <plugin name="superpayments_surcharge_setup" type="Superpayments\SuperPayment\Plugin\Surcharge\PaymentInitiation"/>
     </type>
 
     <type name="Superpayments\SuperPayment\Gateway\Service\CompleteCheckoutSessionService">
         <arguments>
             <argument name="commandPool" xsi:type="object">SuperPaymentsCommandPool</argument>
         </arguments>
+        <plugin name="superpayments_surcharge_setup" type="Superpayments\SuperPayment\Plugin\Surcharge\PaymentInitiation"/>
     </type>
 
     <type name="Superpayments\SuperPayment\Gateway\Service\OrderCreatedService">
@@ -463,6 +471,13 @@
     <type name="Superpayments\SuperPayment\Controller\Payment\Redirect">
         <arguments>
             <argument name="apiService" xsi:type="object">Superpayments\SuperPayment\Gateway\Service\CompleteCheckoutSessionService</argument>
+            <argument name="blockedOrderStates" xsi:type="array">
+                <item name="processing" xsi:type="const">Magento\Sales\Model\Order::STATE_PROCESSING</item>
+                <item name="holded" xsi:type="const">Magento\Sales\Model\Order::STATE_HOLDED</item>
+                <item name="complete" xsi:type="const">Magento\Sales\Model\Order::STATE_COMPLETE</item>
+                <item name="closed" xsi:type="const">Magento\Sales\Model\Order::STATE_CLOSED</item>
+                <item name="canceled" xsi:type="const">Magento\Sales\Model\Order::STATE_CANCELED</item>
+            </argument>
         </arguments>
     </type>
 
@@ -553,5 +568,36 @@
         <arguments>
             <argument name="productSyncSendQueue" xsi:type="object">Superpayments\SuperPayment\Cron\ProductSyncSendQueue\Proxy</argument>
         </arguments>
+    </type>
+
+    <type name="Magento\Sales\Model\Order\Invoice\Total\Tax">
+        <plugin name="superpayments_merchandisetax" type="Superpayments\SuperPayment\Plugin\Surcharge\MerchandiseTax"/>
+    </type>
+
+    <type name="Magento\Sales\Model\Order\Creditmemo\Total\Tax">
+        <plugin name="superpayments_merchandisetax" type="Superpayments\SuperPayment\Plugin\Surcharge\MerchandiseTax"/>
+    </type>
+
+    <type name="Magento\Sales\Model\Order\Invoice">
+        <plugin name="superpayments_surcharge_paid" type="Superpayments\SuperPayment\Plugin\Surcharge\InvoicePaid"/>
+        <plugin name="superpayments_invoiceregistration" type="Superpayments\SuperPayment\Plugin\Surcharge\InvoiceRegistration"/>
+        <plugin name="superpayments_recollect_surcharge" type="Superpayments\SuperPayment\Plugin\Surcharge\CollectTotals" sortOrder="1"/>
+    </type>
+
+    <type name="Magento\Sales\Model\Order\Creditmemo">
+        <plugin name="superpayments_refundlimit" type="Superpayments\SuperPayment\Plugin\Surcharge\RefundLimit"/>
+        <plugin name="superpayments_recollect_surcharge" type="Superpayments\SuperPayment\Plugin\Surcharge\CollectTotals" sortOrder="1"/>
+    </type>
+
+    <type name="Magento\Sales\Model\Service\CreditmemoService">
+        <plugin name="superpayments_refundlimit" type="Superpayments\SuperPayment\Plugin\Surcharge\RefundLimit"/>
+    </type>
+
+    <type name="Magento\Tax\Helper\Data">
+        <plugin name="superpayments_surcharge_tax_breakdown" type="Superpayments\SuperPayment\Plugin\Surcharge\TaxBreakdown"/>
+    </type>
+
+    <type name="Magento\Sales\Model\ResourceModel\Order\Invoice">
+        <plugin name="superpayments_surcharge_invoice_lock" type="Superpayments\SuperPayment\Plugin\Surcharge\InvoicePersistenceLock"/>
     </type>
 </config>

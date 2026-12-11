@@ -4,20 +4,12 @@
  * @see \Magento\Payment\Block\Info
  * @var \Magento\Framework\Escaper $escaper
  */
-
-$specificInfo          = $block->getSpecificInformation();
 $additionalInformation = (array) $block->getInfo()->getAdditionalInformation();
-
-$order    = $block->getInfo()->getOrder();
-$storeId  = $order ? (int) $order->getStoreId() : null;
-$paymentTitle = (string) $block->getMethod()->getConfigData('title', $storeId);
-
-$paymentMethod = isset($additionalInformation['payment_method'])
-    ? (string) $additionalInformation['payment_method']
-    : $paymentTitle;
+$order = $block->getInfo()->getOrder();
+$storeId = $order ? (int) $order->getStoreId() : null;
 ?>
 
-<?= $escaper->escapeHtml($paymentMethod) ?>
+<?= $escaper->escapeHtml(__('Paid with Super Payments')) ?>
 
 <table class="data-table admin__table-secondary">
     <?php if (!empty($additionalInformation['last_transaction_id'])): ?>

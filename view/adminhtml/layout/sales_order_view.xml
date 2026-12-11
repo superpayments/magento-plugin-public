@@ -6,6 +6,7 @@
             <block class="Superpayments\SuperPayment\Block\Adminhtml\Order\Totals"
                    name="superpayments_instant_discount">
             </block>
+            <block class="Superpayments\SuperPayment\Block\Surcharge\Totals" name="sales_order_view.surcharge.total"/>
         </referenceBlock>
     </body>
 </page>

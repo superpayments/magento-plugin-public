@@ -6,6 +6,10 @@
 
 $viewModel = $block->getData('view_model');
 
+if (!$viewModel->shouldLoadSuperJs()) {
+    return;
+}
+
 $config = [
     'integrationId'       => (string) $viewModel->getIntegrationId(),
     'platform'            => 'magento',

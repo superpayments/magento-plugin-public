@@ -19,6 +19,7 @@ use Magento\Framework\Message\ManagerInterface as MessageManagerInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\OrderRepository;
 use Psr\Log\LoggerInterface;
+use Superpayments\SuperPayment\Exception\InvalidOrderStateException;
 use Superpayments\SuperPayment\Gateway\Config\Config;
 use Superpayments\SuperPayment\Gateway\Service\ApiServiceInterface;
 use Superpayments\SuperPayment\Model\CheckoutSessionRepository;
@@ -88,7 +89,8 @@ class Redirect implements ActionInterface, HttpGetActionInterface
         CurrentCustomer $currentCustomer,
         Config $config,
         CheckoutSessionRepository $checkoutSessionRepository,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        private array $blockedOrderStates
     ) {
         $this->apiService = $apiService;
         $this->messageManager = $context->getMessageManager();
@@ -137,6 +139,12 @@ class Redirect implements ActionInterface, HttpGetActionInterface
             }
 
             return $this->handlePaymentError($response);
+        } catch (InvalidOrderStateException $e) {
+            $this->logger->warning($e->getMessage(), [
+                'order_id' => $this->order->getId(),
+                'state' => $this->order->getState(),
+            ]);
+            return $this->redirect('checkout/cart');
         } catch (Throwable $e) {
             $this->messageManager->addErrorMessage(
                 __('There was a problem redirecting to payment gateway. Please try again.')
@@ -169,6 +177,10 @@ class Redirect implements ActionInterface, HttpGetActionInterface
         $orderIncrementId = $this->order->getIncrementId();
         if (empty($orderIncrementId)) {
             throw new Exception('Order not found');
+        }
+
+        if (in_array($this->order->getState(), $this->blockedOrderStates, true)) {
+            throw new InvalidOrderStateException('Invalid order state');
         }
 
         if ($this->order->getPayment()->getMethod() !== Config::PAYMENT_CODE) {
@@ -229,13 +241,14 @@ class Redirect implements ActionInterface, HttpGetActionInterface
 
     private function handlePaymentError(DataObject $response): ResponseInterface
     {
+        $message = $response->getData('detail') ?: $response->getData('message');
         try {
             $orderIncrementId = $this->order->getIncrementId();
             if (!$this->order->isCanceled()) {
                 $this->order->cancel();
             }
             $this->order->addCommentToStatusHistory(
-                'SuperPayment: There was a problem with taking payment. ' . $response->getData('message')
+                'SuperPayment: There was a problem with taking payment. ' . $message
             );
             $this->orderRepository->save($this->order);
             $this->checkoutSession->restoreQuote();
@@ -243,7 +256,7 @@ class Redirect implements ActionInterface, HttpGetActionInterface
             $this->messageManager->addErrorMessage(
                 __(
                     'Payment error: %1 Please try again.',
-                    $response->getData('message') ?? 'There was a problem with your payment.'
+                    $message ?: 'There was a problem with your payment.'
                 )
             );
         } catch (Exception $e) {

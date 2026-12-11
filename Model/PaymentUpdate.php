@@ -21,6 +21,7 @@ use Psr\Log\LoggerInterface;
 use Superpayments\SuperPayment\Gateway\Config\Config;
 use Superpayments\SuperPayment\Gateway\Service\ApiServiceInterface;
 use Superpayments\SuperPayment\Gateway\Service\ReturnFundsService;
+use Superpayments\SuperPayment\Model\Surcharge\Amount;
 use Throwable;
 
 class PaymentUpdate
@@ -74,7 +75,8 @@ class PaymentUpdate
         InvoiceSender $invoiceSender,
         CreditmemoRepositoryInterface $creditMemoRepository,
         ReturnFundsService $returnFundsService,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        private \Superpayments\SuperPayment\Model\Surcharge\Apply $surcharge
     ) {
         $this->orderRepository = $orderRepository;
         $this->apiService = $apiService;
@@ -91,6 +93,12 @@ class PaymentUpdate
     public function execute(OrderInterface $order, array $updateData): void
     {
         $this->order = $order;
+        if (in_array($updateData['transactionStatus'], [self::STATUS_FAILED, self::STATUS_CANCELED,
+            self::STATUS_ABANDONED, self::STATUS_DELAYED], true)
+            && $order->getData('superpayments_surcharge_reconciliation')
+        ) {
+            return;
+        }
 
         $this->order->addCommentToStatusHistory(
             'Super Payment Webhook Status: ' . $updateData['transactionStatus']
@@ -98,55 +106,7 @@ class PaymentUpdate
 
         switch ($updateData['transactionStatus']) {
             case self::STATUS_SUCCESS:
-                if (!$this->order->isCanceled()) {
-                    $this->order->setState(Order::STATE_PROCESSING);
-                    $this->order->setStatus(Order::STATE_PROCESSING);
-                }
-
-                /* Order Update for instant Discount row*/
-                $this->updateOrderTotal($updateData);
-
-                $this->order->addCommentToStatusHistory(
-                    'Transaction Reference: ' . $updateData['transactionReference']
-                );
-                $this->order->getPayment()->setTransactionId($updateData['transactionId']);
-                $this->order->getPayment()->setTransactionAdditionalInfo(
-                    'transactionAmount',
-                    $updateData['transactionAmount']
-                );
-                $this->order->getPayment()->setTransactionAdditionalInfo(
-                    'transactionReference',
-                    $updateData['transactionReference']
-                );
-                $this->order->getPayment()->setTransactionAdditionalInfo(
-                    'transactionId',
-                    $updateData['transactionId']
-                );
-                $this->order->getPayment()->setIsTransactionPending(false);
-                $additionalInfo = $this->order->getPayment()->getAdditionalInformation();
-                $additionalInfo['transactionId'] = $updateData['transactionId'];
-                $additionalInfo['transactionReference'] = $updateData['transactionReference'];
-                $additionalInfo['transactionStatus'] = $updateData['transactionStatus'];
-                $additionalInfo['transactionAmount'] = $updateData['transactionAmount'];
-                $additionalInfo['fundingSummary'] = $updateData['fundingSummary'] ?? '';
-                if (!isset($additionalInfo['last_transaction_id'])) {
-                    $additionalInfo['last_transaction_id'] = $updateData['transactionId'];
-                    $additionalInfo['last_transaction_amount'] = $updateData['transactionAmount'] / 100;
-                }
-                $this->order->getPayment()->setAdditionalInformation($additionalInfo);
-                $this->saveOrder();
-
-                if ($this->order->isCanceled()) {
-                    $this->handleReturnFundsOnCanceledOrder($updateData);
-                } else {
-                    $this->sendOrderConfirmationEmail();
-                    if ($this->config->isAutoRegisterCaptureEnabled()) {
-                        $this->registerCapture(((float) $updateData['transactionAmount']) / 100);
-                        $this->sendInvoiceEmail();
-                    }
-                    $this->expireOffer();
-                    $this->saveOrder();
-                }
+                $this->handlePaymentSuccess($updateData);
                 break;
             case self::STATUS_CANCELED:
             case self::STATUS_ABANDONED:
@@ -167,10 +127,90 @@ class PaymentUpdate
         }
     }
 
+    private function handlePaymentSuccess(array $updateData): void
+    {
+        if (!$this->surcharge->execute($this->order, $updateData)) {
+            $this->saveOrder();
+            return;
+        }
+        if (!$this->order->isCanceled()) {
+            $this->order->setState(Order::STATE_PROCESSING);
+            $this->order->setStatus(Order::STATE_PROCESSING);
+        }
+
+        /* Order Update for instant Discount row*/
+        $this->updateOrderTotal($updateData);
+
+        $this->order->addCommentToStatusHistory(
+            'Transaction Reference: ' . $updateData['transactionReference']
+        );
+        $this->order->getPayment()->setTransactionId($updateData['transactionId']);
+        $this->order->getPayment()->setTransactionAdditionalInfo(
+            'transactionAmount',
+            $updateData['transactionAmount']
+        );
+        $this->order->getPayment()->setTransactionAdditionalInfo(
+            'transactionReference',
+            $updateData['transactionReference']
+        );
+        $this->order->getPayment()->setTransactionAdditionalInfo(
+            'transactionId',
+            $updateData['transactionId']
+        );
+        $this->order->getPayment()->setIsTransactionPending(false);
+        $additionalInfo = $this->order->getPayment()->getAdditionalInformation();
+        $additionalInfo['transactionId'] = $updateData['transactionId'];
+        $additionalInfo['transactionReference'] = $updateData['transactionReference'];
+        $additionalInfo['transactionStatus'] = $updateData['transactionStatus'];
+        $additionalInfo['transactionAmount'] = $updateData['transactionAmount'];
+        $additionalInfo['fundingSummary'] = $updateData['fundingSummary'] ?? '';
+        if (!isset($additionalInfo['last_transaction_id'])) {
+            $additionalInfo['last_transaction_id'] = $updateData['transactionId'];
+            $additionalInfo['last_transaction_amount'] = Amount::gross($this->order)
+                ? $this->order->getGrandTotal() : $updateData['transactionAmount'] / 100;
+        }
+        $this->order->getPayment()->setAdditionalInformation($additionalInfo);
+        $this->saveOrder();
+
+        if ($this->order->isCanceled()) {
+            $this->handleReturnFundsOnCanceledOrder($updateData);
+        } else {
+            $this->sendOrderConfirmationEmail();
+            if ($this->config->isAutoRegisterCaptureEnabled()) {
+                $this->registerCapture(Amount::gross($this->order)
+                    ? (float) $this->order->getBaseGrandTotal()
+                    : ((float) $updateData['transactionAmount']) / 100);
+                $this->sendInvoiceEmail();
+            }
+            $this->expireOffer();
+            $this->saveOrder();
+        }
+    }
+
     private function registerCapture(float $transactionAmount): void
     {
         try {
-            $this->order->getPayment()->registerCaptureNotification($transactionAmount, true);
+            /** @var \Magento\Sales\Model\Order\Payment $payment */
+            $payment = $this->order->getPayment();
+            if (Amount::gross($this->order)) {
+                $hasActiveInvoice = false;
+                foreach ($this->order->getInvoiceCollection() as $existingInvoice) {
+                    if (!$existingInvoice->isCanceled()) {
+                        $hasActiveInvoice = true;
+                        break;
+                    }
+                }
+                if ($this->order->canInvoice() && !$hasActiveInvoice) {
+                    $invoice = $this->order->prepareInvoice()->register();
+                    $invoice->setOrder($this->order);
+                    $invoice->save();
+                    if (!$this->order->getInvoiceCollection()->getItemById($invoice->getId())) {
+                        $this->order->getInvoiceCollection()->addItem($invoice);
+                    }
+                    $payment->setCreatedInvoice($invoice);
+                }
+            }
+            $payment->registerCaptureNotification($transactionAmount, true);
         } catch (Throwable $e) {
             $this->logger->critical('[SP Webhook] RegisterCapture ' . $e->getMessage(), ['exception' => $e]);
             if ($this->config->isDebugEnabled()) {
@@ -266,12 +306,28 @@ class PaymentUpdate
 
     private function updateOrderTotal(array $updateData): void
     {
-        $collectAmountAfterSaving = $updateData['transactionAmount'] / 100;
-        $grandTotal = $collectAmountAfterSaving ?? $this->order->getGrandTotal();
+        if (!Amount::gross($this->order)) {
+            $collectAmountAfterSaving = $updateData['transactionAmount'] / 100;
+            $grandTotal = $collectAmountAfterSaving ?? $this->order->getGrandTotal();
 
+            $this->order->setGrandTotal($grandTotal);
+            $this->order->setBaseGrandTotal($grandTotal);
+            $this->order->setTotalPaid($grandTotal);
+            return;
+        }
+
+        $merchandise = $updateData['transactionAmount'] / 100;
+        $rate = (float) $this->order->getBaseToOrderRate();
+        if ($rate <= 0) {
+            throw new \InvalidArgumentException('Order exchange rate must be positive.');
+        }
+        $grandTotal = $merchandise + Amount::gross($this->order);
+        $baseGrandTotal = round($merchandise / $rate, 2)
+            + Amount::gross($this->order, 'base_');
         $this->order->setGrandTotal($grandTotal);
-        $this->order->setBaseGrandTotal($grandTotal);
+        $this->order->setBaseGrandTotal($baseGrandTotal);
         $this->order->setTotalPaid($grandTotal);
+        $this->order->setBaseTotalPaid($baseGrandTotal);
     }
 
     private function sendInvoiceEmail(): void

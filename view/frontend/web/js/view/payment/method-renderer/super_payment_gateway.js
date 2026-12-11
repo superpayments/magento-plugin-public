@@ -38,6 +38,10 @@ define(
 
             initialize: function () {
                 loaded = false;
+                this.walletHandlerRegistrationInterval = null;
+                this.walletHandlerRegistered = false;
+                this.walletCheckoutApi = null;
+                this.walletOrderInProgress = false;
                 return this._super();
             },
 
@@ -131,6 +135,7 @@ define(
                         $(".superblockcontent").html(description);
                         $(".superpayment_title").html(title);
                         self.insertMemberNumber();
+                        self.registerWalletsHandler();
                     },
                     error: function (xhr, status, errorThrown) {
                         console.log('Error happens. Try again.');
@@ -141,13 +146,139 @@ define(
                 loaded = true;
             },
 
-            // isPlaceOrderActionAllowed: function() {
-            //     return true;
-            // },
+            registerWalletsHandler: function() {
+                var self = this;
+                var registrationAttempts = 0;
+                var maxRegistrationAttempts = 40;
+
+                this.unregisterWalletsHandler();
+
+                this.walletHandlerRegistrationInterval = setInterval(function () {
+                    var checkoutElement = document.querySelector('super-checkout');
+                    var checkoutApi;
+                    var registerWalletHandler;
+
+                    registrationAttempts++;
+
+                    if (checkoutElement) {
+                        // Keep the opt-in on the active component as well as the HTML
+                        // returned by the controller.
+                        checkoutElement.setAttribute('support-express-wallets', 'true');
+                    }
+
+                    checkoutApi = checkoutElement &&
+                        (typeof checkoutElement.registerWalletsHandler === 'function' ||
+                            typeof checkoutElement.registerWalletPaymentHandler === 'function') ?
+                        checkoutElement : window.superCheckout;
+
+                    registerWalletHandler = checkoutApi &&
+                        (checkoutApi.registerWalletsHandler || checkoutApi.registerWalletPaymentHandler);
+
+                    if (typeof registerWalletHandler !== 'function') {
+                        if (registrationAttempts >= maxRegistrationAttempts) {
+                            clearInterval(self.walletHandlerRegistrationInterval);
+                            self.walletHandlerRegistrationInterval = null;
+                            console.error('SuperPayments wallet handler could not be registered.');
+                        }
+                        return;
+                    }
+
+                    clearInterval(self.walletHandlerRegistrationInterval);
+                    self.walletHandlerRegistrationInterval = null;
+
+                    registerWalletHandler.call(checkoutApi, function () {
+                        if (self.isProcessing) {
+                            return false;
+                        }
+
+                        self.isProcessing = true;
+                        fullScreenLoader.startLoader();
+
+                        self.walletOrderInProgress = true;
+                        try {
+                            // The wallet is already tokenised; do not submit it again.
+                            var orderPlaced = self.placeOrder();
+                            if (!orderPlaced) {
+                                self.walletOrderInProgress = false;
+                                self.handleSuperErrorResponse();
+                            }
+                            return orderPlaced;
+                        } catch (error) {
+                            self.walletOrderInProgress = false;
+                            self.handleSuperErrorResponse();
+                            console.error('SuperPayments wallet order error:', error);
+                            self.messageContainer.addErrorMessage({
+                                message: $t('An error occurred while placing your order. Please try again.')
+                            });
+                            self.showWalletError();
+                            return false;
+                        }
+                    });
+
+                    self.walletCheckoutApi = checkoutApi;
+                    self.walletHandlerRegistered = true;
+
+                    if (debug) {
+                        console.info('SuperPayments express wallet handler registered.');
+                    }
+                }, 500);
+            },
+
+            unregisterWalletsHandler: function() {
+                if (this.walletHandlerRegistrationInterval) {
+                    clearInterval(this.walletHandlerRegistrationInterval);
+                    this.walletHandlerRegistrationInterval = null;
+                }
+
+                if (this.walletHandlerRegistered && this.walletCheckoutApi) {
+                    if (typeof this.walletCheckoutApi.unregisterWalletHandler === 'function') {
+                        this.walletCheckoutApi.unregisterWalletHandler();
+                    } else if (typeof this.walletCheckoutApi.unregisterWalletPaymentHandler === 'function') {
+                        this.walletCheckoutApi.unregisterWalletPaymentHandler();
+                    }
+                }
+
+                this.walletHandlerRegistered = false;
+                this.walletCheckoutApi = null;
+            },
+
+            dispose: function () {
+                this.unregisterWalletsHandler();
+                return this._super();
+            },
 
             afterPlaceOrder: function() {
                 redirectOnSuccess.redirectUrl = url.build('superpayment/payment/redirect');
                 this.redirectAfterPlaceOrder = true;
+            },
+
+            getPlaceOrderDeferredObject: function() {
+                var self = this;
+                var deferred = this._super();
+
+                if (this.walletOrderInProgress) {
+                    deferred.done(function () {
+                        self.walletOrderInProgress = false;
+                        fullScreenLoader.stopLoader();
+                    });
+                    deferred.fail(function () {
+                        self.walletOrderInProgress = false;
+                        self.handleSuperErrorResponse();
+                        self.showWalletError();
+                    });
+                }
+
+                return deferred;
+            },
+
+            showWalletError: function() {
+                var paymentInput = document.getElementById(this.getCode());
+                var paymentMethod = paymentInput && paymentInput.closest('.payment-method');
+                var message = paymentMethod && paymentMethod.querySelector('[data-role="checkout-messages"] .message-error');
+
+                if (message) {
+                    message.scrollIntoView({block: 'center'});
+                }
             },
 
             handleSuperErrorResponse: function() {

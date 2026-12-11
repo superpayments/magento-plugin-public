@@ -90,6 +90,7 @@ class OfferResolver implements ResolverInterface
             $cartItems = $this->getCartItems($quote);
 
             $result = $this->apiService->execute([
+                'quote' => $quote,
                 'store' => $this->storeManager->getStore($quote->getStoreId()),
             ]);
 
