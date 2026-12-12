@@ -3,8 +3,8 @@
     "description": "SuperPayments Payment for Magento 2",
     "type": "magento2-module",
     "require": {
-        "php": ">=8.2.30",
-        "giggsey/libphonenumber-for-php": "^9.0",
+        "php": ">=8.2.36",
+        "giggsey/libphonenumber-for-php": "^9.0.45",
         "magento/module-checkout": ">=100",
         "magento/module-payment": ">=100",
         "magento/module-sales": ">=100",
