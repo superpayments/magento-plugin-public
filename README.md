@@ -5,7 +5,7 @@
 This plugin supports Magento2 version
 
 * Magento >=2.4
-* PHP >= 7.4
+* PHP >= 8.2.30
 
 
 ## How to install module using Composer:
